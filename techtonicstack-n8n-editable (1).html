@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Techtonicstack Lead Agent — Editable n8n View</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --canvas-bg:#F7F8FA;
+    --dot:#D7DBE0;
+    --node-border:#DDE1E6;
+    --node-shadow: 0 1px 2px rgba(30,34,40,.06), 0 1px 1px rgba(30,34,40,.04);
+    --text:#2A2F36;
+    --text-dim:#6B7280;
+    --flow-line:#B9BFC7;
+    --model-line:#C9A7E0;
+    --accent:#2F80ED;
+    --trigger:#EA4B71;
+    --switch:#FF6D42;
+    --http:#2F80ED;
+    --code:#D66BC4;
+    --set:#00A896;
+    --sheets:#0F9D58;
+    --gmail:#EA4335;
+    --chain:#7B5CFA;
+    --model:#D97757;
+    --sticky:#FFF3A3;
+    --sticky-border:#E8D97A;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Inter',sans-serif;background:#EDEFF2;color:var(--text);}
+
+  .topbar{
+    background:#fff;border-bottom:1px solid var(--node-border);
+    padding:12px 22px;display:flex;align-items:center;justify-content:space-between;
+    position:sticky;top:0;z-index:6;flex-wrap:wrap;gap:10px;
+  }
+  .topbar .left{display:flex;align-items:center;gap:12px;}
+  .topbar .mark{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#FF6D5A,#EA4B71);}
+  .topbar h1{font-size:15px;font-weight:600;margin:0;}
+  .topbar .hint{font-size:12px;color:var(--text-dim);}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;}
+  .btn{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;
+    background:#fff;border:1px solid var(--node-border);color:var(--text);
+    padding:7px 12px;border-radius:6px;cursor:pointer;
+  }
+  .btn:hover{border-color:var(--accent);color:var(--accent);}
+  .btn.primary{background:#2A2F36;color:#fff;border-color:#2A2F36;}
+  .btn.primary:hover{color:#fff;}
+
+  .canvas-scroll{overflow:auto;width:100%;height:calc(100vh - 60px);}
+  .canvas{
+    position:relative;
+    background:
+      radial-gradient(circle, var(--dot) 1.4px, transparent 1.4px) 0 0/22px 22px,
+      var(--canvas-bg);
+    width:1620px;height:960px;
+  }
+
+  .node-wrap{
+    position:absolute;
+    display:flex;align-items:center;justify-content:center;
+    border-radius:12px;background:#fff;
+    border:1.5px solid var(--node-border);
+    box-shadow:var(--node-shadow);
+    user-select:none;
+  }
+  .node-wrap.dragging{box-shadow:0 6px 18px rgba(30,34,40,.18);z-index:20;border-color:var(--accent);}
+  .icon{
+    width:78%;height:78%;border-radius:9px;
+    display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:18px;font-weight:600;cursor:grab;
+  }
+  .node-wrap.disabled{opacity:.5;}
+  .node-wrap.disabled .icon{filter:grayscale(.6);}
+  .power-badge{
+    position:absolute;top:-8px;right:-8px;width:19px;height:19px;border-radius:50%;
+    background:#fff;border:1.5px solid var(--node-border);
+    font-size:10px;display:flex;align-items:center;justify-content:center;
+    color:var(--text-dim);cursor:pointer;z-index:5;
+  }
+  .power-badge:hover{border-color:var(--gmail);color:var(--gmail);}
+
+  .label{
+    position:absolute;left:50%;top:100%;transform:translateX(-50%);
+    margin-top:6px;width:150px;text-align:center;
+    font-size:11.5px;font-weight:600;color:var(--text);line-height:1.25;
+    padding:2px 4px;border-radius:4px;outline:none;
+  }
+  .sublabel{
+    position:absolute;left:50%;top:100%;transform:translateX(-50%);
+    margin-top:6px;width:190px;text-align:center;
+    font-size:9.5px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;
+    padding:2px 4px;border-radius:4px;outline:none;
+  }
+  .label:focus,.sublabel:focus,.stitle:focus,.sbody:focus{outline:1.5px dashed var(--accent);background:#F2F7FF;}
+
+  .porttag{
+    position:absolute;font-size:9.5px;font-family:'IBM Plex Mono',monospace;
+    color:var(--text-dim);background:var(--canvas-bg);padding:0 4px;
+    transform:translateY(-50%);white-space:nowrap;
+  }
+
+  .port{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;border:1.6px solid var(--flow-line);}
+  .port.in{left:-6px;top:calc(50% - 5px);}
+  .port.model-out{left:calc(50% - 5px);top:-6px;border-color:var(--model-line);}
+  .port.model-in{left:calc(50% - 5px);bottom:-6px;border-color:var(--model-line);}
+
+  .sticky{
+    position:absolute;background:var(--sticky);border:1px solid var(--sticky-border);
+    border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.08);
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  .sticky.dragging{z-index:20;box-shadow:0 6px 18px rgba(0,0,0,.18);}
+  .sticky-handle{
+    padding:7px 10px;font-size:11px;font-weight:700;color:#4A431B;
+    cursor:grab;border-bottom:1px solid rgba(0,0,0,.08);
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .sticky-handle .rm{cursor:pointer;opacity:.5;font-family:monospace;}
+  .sticky-handle .rm:hover{opacity:1;color:var(--gmail);}
+  .stitle{outline:none;flex:none;}
+  .sbody{
+    flex:1;padding:10px 12px;font-size:11.5px;color:#4A431B;line-height:1.5;
+    white-space:pre-wrap;outline:none;overflow:auto;resize:none;
+  }
+  .sticky-resize{
+    position:absolute;right:2px;bottom:2px;width:12px;height:12px;cursor:nwse-resize;
+    border-right:2px solid rgba(0,0,0,.25);border-bottom:2px solid rgba(0,0,0,.25);
+  }
+
+  svg.wires{position:absolute;top:0;left:0;pointer-events:none;}
+  .wire-flow{fill:none;stroke:var(--flow-line);stroke-width:1.6;}
+  .wire-model{fill:none;stroke:var(--model-line);stroke-width:1.6;stroke-dasharray:4 3;}
+
+  .legend{
+    background:#fff;border-top:1px solid var(--node-border);padding:10px 22px;
+    display:flex;gap:18px;flex-wrap:wrap;font-size:11px;color:var(--text-dim);
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .legend .item{display:flex;align-items:center;gap:6px;}
+  .legend .sw{width:9px;height:9px;border-radius:3px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="left">
+    <div class="mark"></div>
+    <div>
+      <h1>Techtonicstack Lead Agent</h1>
+      <div class="hint">Drag any node or note to move it. Click text to edit it.</div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <button class="btn" id="addNoteBtn">+ Add Note</button>
+    <button class="btn" id="resetBtn">Reset Layout</button>
+    <button class="btn primary" id="exportBtn">Export Layout (.json)</button>
+  </div>
+</div>
+
+<div class="canvas-scroll">
+  <div class="canvas" id="canvas">
+    <svg class="wires" id="wires" width="1620" height="960">
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#B9BFC7"/>
+        </marker>
+      </defs>
+    </svg>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="item"><span class="sw" style="background:var(--trigger);"></span>Trigger</div>
+  <div class="item"><span class="sw" style="background:var(--switch);"></span>Switch / IF</div>
+  <div class="item"><span class="sw" style="background:var(--http);"></span>HTTP Request</div>
+  <div class="item"><span class="sw" style="background:var(--code);"></span>Code</div>
+  <div class="item"><span class="sw" style="background:var(--set);"></span>Set</div>
+  <div class="item"><span class="sw" style="background:var(--sheets);"></span>Google Sheets</div>
+  <div class="item"><span class="sw" style="background:var(--gmail);"></span>Gmail</div>
+  <div class="item"><span class="sw" style="background:var(--chain);"></span>LangChain Chain</div>
+  <div class="item"><span class="sw" style="background:var(--model);"></span>Claude Model</div>
+</div>
+
+<script>
+const KIND_VAR = {trigger:'--trigger',switch:'--switch',http:'--http',code:'--code',set:'--set',sheets:'--sheets',gmail:'--gmail',chain:'--chain',model:'--model'};
+
+const INITIAL_NODES = [
+  {id:'form-trigger', kind:'trigger', glyph:'▤', label:'Start: Agent Form', x:74, y:290, w:74, h:74, outputs:1},
+  {id:'mode-router', kind:'switch', glyph:'⑂', label:'Mode Router', x:247, y:290, w:74, h:74, outputs:3, outTags:['Audit','Leads','Outreach'], hasIn:true},
+  {id:'places-audit', kind:'http', glyph:'◈', label:'Places Search (Audit)', x:420, y:118, w:74, h:74, outputs:1, hasIn:true},
+  {id:'pick-top', kind:'code', glyph:'{ }', label:'Pick Top Result', x:564, y:118, w:74, h:74, outputs:1, hasIn:true},
+  {id:'has-website', kind:'switch', glyph:'◆', label:'Has Website?', x:708, y:118, w:74, h:74, outputs:2, outTags:['true','false'], hasIn:true},
+  {id:'fetch-site', kind:'http', glyph:'◈', label:'Fetch Website HTML', x:852, y:60, w:74, h:74, outputs:1, hasIn:true},
+  {id:'claude-audit', kind:'chain', glyph:'✳', label:'Claude: Website Audit', x:996, y:60, w:74, h:74, outputs:1, hasIn:true, modelInput:true},
+  {id:'claude-model-audit', kind:'model', glyph:'A', label:'Claude Model (Audit)', x:1006, y:210, w:64, h:56, isModel:true},
+  {id:'no-website', kind:'set', glyph:'✎', label:'No Website Note', x:852, y:175, w:74, h:74, outputs:1, hasIn:true},
+  {id:'merge-audit', kind:'code', glyph:'{ }', label:'Build Audit Row', x:1154, y:118, w:74, h:74, outputs:1, hasIn:true},
+  {id:'sheets-audit', kind:'sheets', glyph:'▦', label:'Save Audit → Sheets', x:1298, y:118, w:74, h:74, hasIn:true},
+  {id:'places-leads', kind:'http', glyph:'◈', label:'Places Search (Leads)', x:420, y:290, w:74, h:74, outputs:1, hasIn:true},
+  {id:'split-businesses', kind:'code', glyph:'{ }', label:'Filter by Size + Split', x:564, y:290, w:74, h:74, outputs:1, hasIn:true},
+  {id:'fetch-for-email', kind:'http', glyph:'◈', label:'Fetch Site for Email', x:708, y:290, w:74, h:74, outputs:1, hasIn:true},
+  {id:'extract-emails', kind:'code', glyph:'{ }', label:'Extract Contact Emails', x:852, y:290, w:74, h:74, outputs:1, hasIn:true},
+  {id:'sheets-leads', kind:'sheets', glyph:'▦', label:'Save Leads → Sheets', x:996, y:290, w:74, h:74, hasIn:true},
+  {id:'load-leads', kind:'sheets', glyph:'▦', label:'Load Pending Leads', x:420, y:463, w:74, h:74, outputs:1, hasIn:true},
+  {id:'claude-outreach', kind:'chain', glyph:'✳', label:'Claude: Draft Outreach', x:578, y:463, w:74, h:74, outputs:1, hasIn:true, modelInput:true},
+  {id:'claude-model-outreach', kind:'model', glyph:'A', label:'Claude Model (Outreach)', x:588, y:613, w:64, h:56, isModel:true},
+  {id:'build-draft', kind:'code', glyph:'{ }', label:'Build Draft Row', x:751, y:463, w:74, h:74, outputs:1, hasIn:true},
+  {id:'sheets-drafts', kind:'sheets', glyph:'▦', label:'Save Drafts → Sheets', x:895, y:463, w:74, h:74, outputs:1, hasIn:true},
+  {id:'gmail-send', kind:'gmail', glyph:'✉', label:'Gmail: Send (review first!)', x:1039, y:463, w:74, h:74, hasIn:true, disabled:true},
+];
+
+const EDGES = [
+  ['form-trigger',0,'mode-router','flow'],
+  ['mode-router',0,'places-audit','flow'],
+  ['mode-router',1,'places-leads','flow'],
+  ['mode-router',2,'load-leads','flow'],
+  ['places-audit',0,'pick-top','flow'],
+  ['pick-top',0,'has-website','flow'],
+  ['has-website',0,'fetch-site','flow'],
+  ['has-website',1,'no-website','flow'],
+  ['fetch-site',0,'claude-audit','flow'],
+  ['claude-model-audit',0,'claude-audit','model'],
+  ['claude-audit',0,'merge-audit','flow'],
+  ['no-website',0,'merge-audit','flow'],
+  ['merge-audit',0,'sheets-audit','flow'],
+  ['places-leads',0,'split-businesses','flow'],
+  ['split-businesses',0,'fetch-for-email','flow'],
+  ['fetch-for-email',0,'extract-emails','flow'],
+  ['extract-emails',0,'sheets-leads','flow'],
+  ['load-leads',0,'claude-outreach','flow'],
+  ['claude-model-outreach',0,'claude-outreach','model'],
+  ['claude-outreach',0,'build-draft','flow'],
+  ['build-draft',0,'sheets-drafts','flow'],
+  ['sheets-drafts',0,'gmail-send','flow'],
+];
+
+const INITIAL_STICKIES = [
+  {id:'note-setup', x:60, y:60, w:245, h:187, title:'Setup (আগে এগুলো করুন)',
+   text:'1. Places API (New) enable, API key নিন\n2. দুইটা Places node-এ YOUR_GOOGLE_API_KEY বসান\n3. Anthropic credential যোগ করুন\n4. Google Sheets credential + Sheet ID বসান\n5. Gmail node disabled — review করে enable করুন'},
+  {id:'note-outreach', x:1025, y:564, w:216, h:144, title:'Outreach নিয়ম',
+   text:'Gmail node ইচ্ছা করে disabled রাখা হয়েছে। Drafts sheet পড়ুন, ঠিক করুন, তারপর enable করে চালান।\n\nদিনে অল্প পাঠান, opt-out line রাখুন, STOP বললে remove করুন।'},
+];
+
+const canvas = document.getElementById('canvas');
+const svg = document.getElementById('wires');
+let stickyCount = 0;
+
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+let nodeState = clone(INITIAL_NODES);
+let stickyState = clone(INITIAL_STICKIES);
+
+function makeDraggable(handle, mover, onMove){
+  let sx=0, sy=0, ox=0, oy=0, dragging=false;
+  function down(e){
+    dragging = true;
+    const p = e.touches ? e.touches[0] : e;
+    sx = p.clientX; sy = p.clientY;
+    ox = parseFloat(mover.style.left)||0;
+    oy = parseFloat(mover.style.top)||0;
+    mover.classList.add('dragging');
+    document.addEventListener('mousemove', move);
+    document.addEventListener('touchmove', move, {passive:false});
+    document.addEventListener('mouseup', up);
+    document.addEventListener('touchend', up);
+    e.preventDefault();
+  }
+  function move(e){
+    if(!dragging) return;
+    const p = e.touches ? e.touches[0] : e;
+    const nx = ox + (p.clientX - sx);
+    const ny = oy + (p.clientY - sy);
+    mover.style.left = nx + 'px';
+    mover.style.top = ny + 'px';
+    if(onMove) onMove();
+    e.preventDefault();
+  }
+  function up(){
+    dragging = false;
+    mover.classList.remove('dragging');
+    document.removeEventListener('mousemove', move);
+    document.removeEventListener('touchmove', move);
+    document.removeEventListener('mouseup', up);
+    document.removeEventListener('touchend', up);
+  }
+  handle.addEventListener('mousedown', down);
+  handle.addEventListener('touchstart', down, {passive:false});
+}
+
+function buildNode(n){
+  const wrap = document.createElement('div');
+  wrap.className = 'node-wrap' + (n.disabled ? ' disabled':'');
+  wrap.id = n.id;
+  wrap.style.left = n.x+'px';
+  wrap.style.top = n.y+'px';
+  wrap.style.width = n.w+'px';
+  wrap.style.height = n.h+'px';
+
+  const icon = document.createElement('div');
+  icon.className = 'icon';
+  icon.style.background = `var(${KIND_VAR[n.kind]})`;
+  icon.style.fontSize = n.isModel ? '15px' : '18px';
+  icon.textContent = n.glyph;
+  wrap.appendChild(icon);
+
+  if(n.hasIn && !n.isModel){
+    const pin = document.createElement('div');
+    pin.className = 'port in';
+    pin.id = n.id+'-in';
+    wrap.appendChild(pin);
+  }
+  if(n.isModel){
+    const pout = document.createElement('div');
+    pout.className='port model-out'; pout.id = n.id+'-out-0';
+    wrap.appendChild(pout);
+  } else if(n.outputs){
+    for(let i=0;i<n.outputs;i++){
+      const pout = document.createElement('div');
+      pout.className = 'port out';
+      pout.id = n.id+'-out-'+i;
+      pout.style.position='absolute'; pout.style.right='-6px';
+      const total = n.outputs, offset = (i - (total-1)/2) * 22;
+      pout.style.top = `calc(50% + ${offset}px - 5px)`;
+      wrap.appendChild(pout);
+      if(n.outTags){
+        const tag = document.createElement('div');
+        tag.className='porttag'; tag.textContent = n.outTags[i];
+        tag.style.left = (n.w+10)+'px';
+        tag.style.top = `calc(50% + ${offset}px)`;
+        wrap.appendChild(tag);
+      }
+    }
+  }
+  if(n.modelInput){
+    const min = document.createElement('div');
+    min.className='port model-in'; min.id = n.id+'-modelin';
+    wrap.appendChild(min);
+  }
+
+  const label = document.createElement('div');
+  label.className = n.isModel ? 'sublabel' : 'label';
+  label.contentEditable = 'true';
+  label.spellcheck = false;
+  label.textContent = n.label;
+  wrap.appendChild(label);
+
+  if(n.kind === 'gmail'){
+    const badge = document.createElement('div');
+    badge.className = 'power-badge';
+    badge.textContent = '⏻';
+    badge.title = 'Toggle enabled / disabled';
+    badge.addEventListener('click', ()=> wrap.classList.toggle('disabled'));
+    wrap.appendChild(badge);
+  }
+
+  canvas.appendChild(wrap);
+  makeDraggable(icon, wrap, redraw);
+  return wrap;
+}
+
+function buildSticky(s){
+  const el = document.createElement('div');
+  el.className = 'sticky';
+  el.id = s.id;
+  el.style.left = s.x+'px'; el.style.top = s.y+'px';
+  el.style.width = s.w+'px'; el.style.height = s.h+'px';
+
+  const handle = document.createElement('div');
+  handle.className = 'sticky-handle';
+  const title = document.createElement('div');
+  title.className = 'stitle';
+  title.contentEditable = 'true'; title.spellcheck = false;
+  title.textContent = s.title;
+  const rm = document.createElement('span');
+  rm.className = 'rm'; rm.textContent = '✕';
+  rm.title = 'Remove note';
+  rm.addEventListener('click', ()=> el.remove());
+  handle.appendChild(title); handle.appendChild(rm);
+
+  const body = document.createElement('div');
+  body.className = 'sbody';
+  body.contentEditable = 'true'; body.spellcheck = false;
+  body.textContent = s.text;
+
+  const resize = document.createElement('div');
+  resize.className = 'sticky-resize';
+
+  el.appendChild(handle); el.appendChild(body); el.appendChild(resize);
+  canvas.appendChild(el);
+  makeDraggable(handle, el, null);
+
+  let rsz=false, sx=0, sy=0, ow=0, oh=0;
+  resize.addEventListener('mousedown', (e)=>{
+    rsz=true; sx=e.clientX; sy=e.clientY; ow=el.offsetWidth; oh=el.offsetHeight;
+    e.preventDefault(); e.stopPropagation();
+    function mv(ev){ if(!rsz) return; el.style.width=(ow+ev.clientX-sx)+'px'; el.style.height=(oh+ev.clientY-sy)+'px'; }
+    function up(){ rsz=false; document.removeEventListener('mousemove',mv); document.removeEventListener('mouseup',up); }
+    document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
+  });
+  return el;
+}
+
+function portCenter(id){
+  const el = document.getElementById(id);
+  if(!el){ console.warn('Missing port:', id); return null; }
+  const cRect = canvas.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width/2 - cRect.left, y: r.top + r.height/2 - cRect.top };
+}
+
+function bezier(a,b,vertical){
+  if(vertical){
+    return `M ${a.x} ${a.y} C ${a.x} ${a.y-36}, ${b.x} ${b.y+36}, ${b.x} ${b.y}`;
+  }
+  const dx = Math.max(Math.abs(b.x-a.x)*0.5, 40);
+  return `M ${a.x} ${a.y} C ${a.x+dx} ${a.y}, ${b.x-dx} ${b.y}, ${b.x} ${b.y}`;
+}
+
+function redraw(){
+  while(svg.childNodes.length>1) svg.removeChild(svg.lastChild);
+  EDGES.forEach(([from, idx, to, type])=>{
+    let a, b, path;
+    if(type==='model'){
+      a = portCenter(from+'-out-0');
+      b = portCenter(to+'-modelin');
+    } else {
+      a = portCenter(from+'-out-'+idx);
+      b = portCenter(to+'-in');
+    }
+    if(!a || !b) return;
+    path = bezier(a,b,type==='model');
+    const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d', path);
+    p.setAttribute('class', type==='model' ? 'wire-model' : 'wire-flow');
+    if(type!=='model') p.setAttribute('marker-end','url(#arrow)');
+    svg.appendChild(p);
+  });
+}
+
+function renderAll(){
+  canvas.querySelectorAll('.node-wrap, .sticky').forEach(e=>e.remove());
+  nodeState.forEach(buildNode);
+  stickyState.forEach(buildSticky);
+  requestAnimationFrame(redraw);
+}
+renderAll();
+window.addEventListener('resize', redraw);
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  nodeState = clone(INITIAL_NODES);
+  stickyState = clone(INITIAL_STICKIES);
+  renderAll();
+});
+
+document.getElementById('addNoteBtn').addEventListener('click', ()=>{
+  stickyCount++;
+  const s = {id:'note-custom-'+stickyCount, x:80+stickyCount*20, y:700, w:220, h:140, title:'New note', text:'Click to edit…'};
+  buildSticky(s);
+});
+
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const nodes = [...canvas.querySelectorAll('.node-wrap')].map(w=>({
+    id:w.id,
+    x: parseFloat(w.style.left), y: parseFloat(w.style.top),
+    disabled: w.classList.contains('disabled'),
+    label: (w.querySelector('.label,.sublabel')||{}).textContent || ''
+  }));
+  const stickies = [...canvas.querySelectorAll('.sticky')].map(s=>({
+    id:s.id,
+    x: parseFloat(s.style.left), y: parseFloat(s.style.top),
+    w: s.offsetWidth, h: s.offsetHeight,
+    title: s.querySelector('.stitle').textContent,
+    text: s.querySelector('.sbody').textContent
+  }));
+  const blob = new Blob([JSON.stringify({nodes, stickies}, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'techtonicstack-layout.json';
+  a.click();
+});
+</script>
+</body>
+</html>
